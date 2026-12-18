@@ -1,4 +1,4 @@
-# GeoSPARQL ETL
+# GeoSPARQL ETL 🗺️ 
 
 Converts digital pathology results (nuclear segmentation CSVs, wsinfer GeoJSON, MongoDB marks) into [GeoSPARQL](https://www.ogc.org/standards/geosparql) Turtle files, one per whole-slide image, ready to load into Halcyon.
 
