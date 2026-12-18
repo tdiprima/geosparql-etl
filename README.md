@@ -1,74 +1,76 @@
-# GeoSPARQL ETL 🧠
+# GeoSPARQL ETL
 
-Note to self: this repo's just a pair of quick ETL scripts I hacked together to convert geospatial + pathology data into [GeoSPARQL](https://www.ogc.org/standards/geosparql) RDF triples.  
-Basically: turn messy data → semantic linked data.
+Converts digital pathology results (nuclear segmentation CSVs, wsinfer GeoJSON, MongoDB marks) into [GeoSPARQL](https://www.ogc.org/standards/geosparql) Turtle files, one per whole-slide image, ready to load into Halcyon.
 
-## 🚀 Overview / Reminder
+Each output file is tied to its slide by the SHA-256 of the actual image file, computed during the run.
 
-### `geojson_to_geosparql_etl.py`
-Takes **GeoJSON** feature collections and spits out **GeoSPARQL TTL** files.  
-Uses SNOMED CT URIs for the tissue class mappings.
+## Quick start
 
-**Does this:**
-
-- Loops through `.geojson` files in `./geojson_files`
-- Pulls geometry + probability data
-- Turns polygons → WKT
-- Builds RDF triples w/ GeoSPARQL + PROV metadata
-- Writes `.ttl` files into `./geosparql_output`
-
-`wsinfer` output to Halcyon input.
-
-### `nuclear_segmentation_etl.py`
-Handles **nuclear segmentation CSVs** (from digital pathology workflows).  
-Same idea — ends up with GeoSPARQL TTL, just different input.
-
-**Does this:**
-
-- Goes through subdirs of SVS images
-- Geads patch-level CSVs (`*-features.csv`)
-- Extracts polygons + patch metadata
-- Maps everything to SNOMED "nuclear material"
-- Can gzip compress the output TTLs
-
-`quip_cnn_segmentation` "polygons" output to Halcyon input.
-
-## ⚙️ Running these later
-
-### geojson → ttl
+**Prerequisites:** a recent Rust toolchain (`cargo`), and read access to the `.svs` image files.
 
 ```bash
-python geojson_to_geosparql_etl.py
+cargo build --release
+cp .env.example .env        # then edit .env with your paths and credentials
+./target/release/geosparql-etl --help
 ```
 
-Defaults:
-
-* Input: `./geojson_files`
-* Output: `./geosparql_output`
-
-Change paths in the `main()` section if needed.
-
-### nuclear csv → ttl
+Safe first commands (they change nothing):
 
 ```bash
-python nuclear_segmentation_etl.py
+./target/release/geosparql-etl hash LICENSE                       # print a file's SHA-256
+./target/release/geosparql-etl rehash --dry-run <ttl_dir> <image_dir>   # report only
 ```
 
-Defaults:
+## Commands
 
-* Input base: `./nuclear_segmentation_data`
-* Output: `./nuclear_geosparql_output`
-* Compression: on (`.ttl.gz`)
+Paths come from `.env` or from flags. Run `geosparql-etl <command> --help` for all options.
 
-## 🧾 Notes
+| Command | Input | Output (default) |
+|---|---|---|
+| `seg` | Nuclear segmentation CSV patches (`CVPR_DATA_DIR`) | `nuclear_geosparql_slides/<cancer>_<image>.ttl.gz` |
+| `json` | wsinfer GeoJSON (`GEOJSON_INPUT_DIR`) | `GEOJSON_OUTPUT_DIR/<image>.ttl.gz` |
+| `mongo` | MongoDB `analysis` and `mark` collections | `ttl_output/<execution_id>/<image_id>.ttl.gz` |
+| `merge` | Repair: old per-tile TTL files | `<output>/<cancer>_<image>.ttl.gz` |
+| `rehash` | Repair: existing TTL files | Same files, edited in place |
+| `hash` | Any file | SHA-256 printed to the terminal |
 
-* No external deps. runs fine with stock Python
-* If I ever need RDF validation, install `rdflib`
-* Everything uses deterministic SHA-256 hashes
-* SNOMED + GeoSPARQL prefixes are all in the script headers
+```bash
+./target/release/geosparql-etl seg
+./target/release/geosparql-etl json
+./target/release/geosparql-etl mongo
+```
 
-## 👩‍💻 License
+Useful global flags: `--workers N` (default: all cores), `--no-compress` (write `.ttl` instead of `.ttl.gz`).
 
-MIT — check [LICENSE](LICENSE) for the boring part.
+## What success looks like
 
-<br>
+One line per slide, then a summary:
+
+```
+done    TCGA-XX-0000.svs (48213 features)
+exists  TCGA-XX-0001.svs
+written: 1, already there: 1, empty: 0, failed: 0
+```
+
+- `done`: file written. `exists`: skipped, output already there. `empty`: nothing to write, no file kept.
+- `FAILED` lines go to stderr with the reason.
+- Exit code is `0` only when `failed` is 0.
+
+Re-running is safe: finished files are skipped, so an interrupted run picks up where it stopped. **Delete an output file to regenerate it.**
+
+## Watch out
+
+- **Missing images do not stop the run.** The file is still written, with a placeholder hash and `hal:missing true`. Look for `warning: image not found` in the log, then fix later with `rehash`.
+- **`rehash` overwrites files in place.** Run with `--dry-run` first; add `--backup` to keep `<file>.bak`.
+- **Hashing reads every image in full.** Expect long runs on large slide collections.
+- **`.env` holds credentials** (Drupal user and password). Never commit it.
+- **`--insecure-tls`** (mongo) turns off certificate checking for the Drupal server. Use only on a trusted network.
+- **`json` drops features silently** when the top class is not one of the 10 known tissue classes.
+
+## More detail
+
+[TECHNICAL.md](TECHNICAL.md): configuration reference, input layouts, output format, helper scripts, limitations, and testing.
+
+## License
+
+MIT. See [LICENSE](LICENSE).

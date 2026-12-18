@@ -9,7 +9,7 @@ echo "Starting index builds..." | tee -a "$LOGFILE"
 echo "Log: $LOGFILE"
 
 # --- CONFIG ---
-set -a; source "$(dirname "$0")/../../../.env"; set +a
+set -a; source "$(dirname "$0")/../.env"; set +a
 MONGO_HOST="${MONGO_INDEX_HOST:-localhost:27017}"
 DB_NAME="${MONGO_DB_NAME:-mydb}"
 

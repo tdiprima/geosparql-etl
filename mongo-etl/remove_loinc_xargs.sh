@@ -1,7 +1,7 @@
 #!/bin/bash
 # Script to remove loinc prefix line from .ttl.gz files in parallel (using xargs)
 
-set -a; source "$(dirname "$0")/../../../.env"; set +a
+set -a; source "$(dirname "$0")/../.env"; set +a
 DATA_DIR="${MONGO_TTL_DIR:?set MONGO_TTL_DIR in .env}"
 PREFIX_TO_REMOVE="@prefix loinc: <http://loinc.org/rdf/> ."
 NUM_CORES=20

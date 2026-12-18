@@ -3,7 +3,7 @@
 # Requires: rclone, parallel
 
 set -euo pipefail
-set -a; source "$(dirname "$0")/../../../../.env"; set +a
+set -a; source "$(dirname "$0")/../../.env"; set +a
 REMOTE="${RCLONE_REMOTE:?set RCLONE_REMOTE in .env}"
 
 # List all the *_polygon folders under cvpr-data
